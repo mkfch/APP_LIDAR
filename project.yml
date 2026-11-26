@@ -1,0 +1,31 @@
+name: LidarScanner
+options:
+  bundleIdPrefix: com.mkfch
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  LidarScanner:
+    type: application
+    platform: iOS
+    sources:
+      - LidarScanner
+    info:
+      path: LidarScanner/Info.plist
+      properties:
+        CFBundleDisplayName: LiDAR Scanner
+        NSCameraUsageDescription: La cámara y el sensor LiDAR se usan para escanear habitaciones y objetos en 3D.
+        UIRequiredDeviceCapabilities: [arkit]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UILaunchScreen: {}
+        UIStatusBarHidden: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mkfch.lidarscanner
+        TARGETED_DEVICE_FAMILY: "1"

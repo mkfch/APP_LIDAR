@@ -1,0 +1,24 @@
+name: Build iOS
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+      - name: Generar proyecto Xcode
+        run: xcodegen generate
+      - name: Compilar (sin firmar)
+        run: |
+          xcodebuild -project LidarScanner.xcodeproj \
+            -scheme LidarScanner \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO \
+            build
