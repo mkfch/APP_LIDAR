@@ -14,13 +14,18 @@ trabajar con ella en **MicroStation**.
 - Vista previa de la nube de puntos en tiempo real sobre la cámara.
 - Solo se guardan los puntos con confianza alta y se eliminan los duplicados por vóxel.
 - Exportación:
-  | Formato | Uso |
-  |---|---|
-  | `.las` (LAS 1.2, XYZ + RGB) | **Recomendado.** En MicroStation se adjunta como nube de puntos (se convierte a POD). |
-  | `.ply` (binario) | Para CloudCompare, MeshLab, Blender… |
-  | `.xyz` (texto `x y z r g b`) | Formato universal de texto. |
-  | `_malla.obj` | Malla de superficie reconstruida por el LiDAR. |
-- Coordenadas en **metros** con **Z hacia arriba** (sistema de MicroStation).
+  | Formato | Contenido | Para |
+  |---|---|---|
+  | `.las` (LAS 1.2, XYZ + RGB) | Nube de puntos | **MicroStation** (*Reality Modeling › Point Clouds › Attach*), Unreal Engine 5 (plugin *LiDAR Point Cloud*), CloudCompare |
+  | `.e57` (ASTM E57) | Nube de puntos | **MicroStation**, Recap, Revit, CloudCompare, UE5 |
+  | `_malla.obj` | Malla con color por vértice | MicroStation (*File › Import*), Blender |
+  | `_malla.glb` (glTF 2.0) | Malla con color por vértice | **Blender** y **Unreal Engine 5** (importación directa) |
+  | `.usda` (USD) | Malla + nube de puntos | **Blender** y **Unreal Engine 5** |
+  | `.ply` | Nube de puntos | Blender, CloudCompare, MeshLab |
+  | `.xyz` | Nube en texto `x y z r g b` | Universal |
+- La malla de superficie del LiDAR se colorea con los colores de la nube capturada.
+- Coordenadas en **metros**. Todos los formatos usan **Z hacia arriba** excepto GLB,
+  que usa Y arriba como define el estándar glTF (Blender y UE5 lo convierten solos).
 - Los archivos se guardan en *Archivos › En mi iPhone › LiDAR Scanner* y se pueden
   enviar por AirDrop, correo, OneDrive…
 
@@ -54,6 +59,18 @@ El workflow `.github/workflows/build.yml` ya compila la app en un Mac en la nube
 en cada push. Para instalarla vía TestFlight hace falta una cuenta de Apple
 Developer (99 $/año) y añadir sus certificados como *secrets* del repositorio.
 
+## Hoja de ruta
+- [x] Nube de puntos con color, exportación LAS / PLY / XYZ / OBJ
+- [x] **Fase 1:** E57, malla con color, GLB y USD para Blender y Unreal Engine 5
+- [ ] **Fase 2:** planos de habitaciones con RoomPlan (paredes, puertas, ventanas)
+- [ ] **Fase 3:** puntos de control, limpieza de la nube, guardar y retomar escaneos
+- [ ] **Fase 4:** envío directo por Wi-Fi a Blender y Unreal Engine 5
+
+## Pruebas
+Cada push compila la app y ejecuta `Tests/ExportSmokeTest`, que genera una nube
+y una malla sintéticas, las exporta a todos los formatos y las valida con lectores
+independientes (laspy, libE57Format, plyfile, pygltflib y la librería USD de Pixar).
+
 ## Estructura
 ```
 project.yml                     Definición del proyecto (XcodeGen)
@@ -61,8 +78,15 @@ LidarScanner/
   LidarScannerApp.swift         Punto de entrada
   ContentView.swift             Interfaz (cámara AR, controles, exportación)
   ScanSession.swift             Sesión ARKit y conversión profundidad → puntos 3D
-  PointCloud.swift              Almacenamiento de la nube con filtrado por vóxel
-  Exporter.swift                Exportadores LAS / PLY / XYZ / OBJ
+  PointCloud.swift              Nube con filtrado por vóxel y búsqueda de color
+  MeshBuilder.swift             Malla de ARKit -> malla coloreada
+  Export/                       Exportadores (sin dependencias de ARKit)
+    Exporter.swift              Orquestador + LAS / PLY / XYZ
+    E57Writer.swift             ASTM E57
+    MeshWriters.swift           OBJ / GLB / USD
+Tests/
+  ExportSmokeTest/main.swift    Genera datos sintéticos y los exporta
+  validate_exports.py           Valida cada formato con lectores independientes
 ```
 
 ## Licencia

@@ -89,14 +89,21 @@ final class ScanSession: NSObject, ObservableObject, ARSessionDelegate {
 
     func export(options: ExportOptions, completion: @escaping (Result<[URL], Error>) -> Void) {
         isCapturing = false
-        let meshAnchors = session.currentFrame?.anchors.compactMap { $0 as? ARMeshAnchor } ?? []
+        let meshAnchors = options.wantsMesh
+            ? (session.currentFrame?.anchors.compactMap { $0 as? ARMeshAnchor } ?? [])
+            : []
         queue.async {
             self.capturing = false
-            let result = Result {
-                try Exporter.export(positions: self.cloud.positions,
-                                    colors: self.cloud.colors,
-                                    meshAnchors: meshAnchors,
-                                    options: options)
+            let result = Result { () -> [URL] in
+                let mesh = meshAnchors.isEmpty ? nil : MeshBuilder.build(from: meshAnchors, cloud: self.cloud)
+                let output = try Exporter.makeOutputDirectory()
+                return try Exporter.export(positions: self.cloud.positions,
+                                           colors: self.cloud.colors,
+                                           mesh: mesh,
+                                           voxelSize: self.cloud.voxelSize,
+                                           options: options,
+                                           directory: output.url,
+                                           baseName: output.name)
             }
             DispatchQueue.main.async { completion(result) }
         }

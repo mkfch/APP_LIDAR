@@ -23,3 +23,29 @@ jobs:
             -configuration Release \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+  export-tests:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar lectores de referencia
+        run: pip install numpy laspy pye57 plyfile pygltflib usd-core
+      - name: Compilar la prueba de exportación
+        run: |
+          swiftc -O -o export-test-bin \
+            LidarScanner/PointCloud.swift \
+            LidarScanner/Export/*.swift \
+            Tests/ExportSmokeTest/main.swift
+      - name: Generar archivos
+        run: ./export-test-bin export-test
+      - name: Validar archivos (LAS, E57, PLY, XYZ, OBJ, GLB, USD)
+        run: python Tests/validate_exports.py export-test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: archivos-de-prueba
+          path: export-test

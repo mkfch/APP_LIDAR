@@ -130,21 +130,31 @@ struct ExportView: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("LAS (recomendado para MicroStation)", isOn: $options.las)
-                    Toggle("PLY binario", isOn: $options.ply)
-                    Toggle("XYZ texto (x y z r g b)", isOn: $options.xyz)
+                    Toggle("LAS · nube de puntos", isOn: $options.las)
+                    Toggle("E57 · nube de puntos", isOn: $options.e57)
+                    Toggle("OBJ · malla con color", isOn: $options.obj)
                 } header: {
-                    Text("Nube de puntos · \(scan.pointCount.formatted()) puntos")
+                    Text("MicroStation / CAD / BIM")
                 } footer: {
-                    Text("Coordenadas en metros con el eje Z hacia arriba, como espera MicroStation.")
+                    Text("LAS y E57: Reality Modeling › Point Clouds › Attach. OBJ: File › Import.")
                 }
 
                 Section {
-                    Toggle("Malla OBJ", isOn: $options.objMesh)
+                    Toggle("GLB · malla con color", isOn: $options.glb)
+                    Toggle("USD · malla + nube", isOn: $options.usd)
+                    Toggle("PLY · nube de puntos", isOn: $options.ply)
                 } header: {
-                    Text("Malla 3D")
+                    Text("Blender / Unreal Engine 5")
                 } footer: {
-                    Text("Superficie reconstruida por el LiDAR. Útil para habitaciones; en MicroStation se importa como malla.")
+                    Text("GLB y USD se importan directamente en Blender (File › Import) y en Unreal Engine 5 (Import / arrastrar). En UE5, la nube LAS o E57 se abre con el plugin LiDAR Point Cloud.")
+                }
+
+                Section {
+                    Toggle("XYZ · texto (x y z r g b)", isOn: $options.xyz)
+                } header: {
+                    Text("Otros · \(scan.pointCount.formatted()) puntos")
+                } footer: {
+                    Text("Coordenadas en metros con el eje Z hacia arriba (GLB usa Y arriba, como define el estándar glTF).")
                 }
 
                 Section {
@@ -152,7 +162,7 @@ struct ExportView: View {
                         HStack { ProgressView(); Text("Exportando…") }
                     } else if files.isEmpty {
                         Button("Exportar") { runExport() }
-                            .disabled(!(options.las || options.ply || options.xyz || options.objMesh))
+                            .disabled(options.isEmpty)
                     } else {
                         ForEach(files, id: \.self) { url in
                             Label(url.lastPathComponent, systemImage: "doc")
