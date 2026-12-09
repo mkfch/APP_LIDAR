@@ -64,3 +64,6 @@ LidarScanner/
   PointCloud.swift              Almacenamiento de la nube con filtrado por vóxel
   Exporter.swift                Exportadores LAS / PLY / XYZ / OBJ
 ```
+
+## Licencia
+MIT: puedes usar, modificar y distribuir este código libremente. Ver [LICENSE](LICENSE).
