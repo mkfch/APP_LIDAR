@@ -57,6 +57,7 @@ var mesh = MeshData()
 mesh.positions = verts.map { center + $0 }
 mesh.colors = mesh.positions.map { cloud.color(near: $0) ?? SIMD3(180, 180, 180) }
 mesh.indices = tris
+mesh.normals = verts  // esfera unitaria: la normal es la dirección desde el centro
 
 var options = ExportOptions()
 options.las = true; options.e57 = true; options.obj = true
@@ -66,14 +67,17 @@ let urls = try Exporter.export(positions: cloud.positions, colors: cloud.colors,
                                voxelSize: cloud.voxelSize, options: options,
                                directory: outDir, baseName: "prueba")
 
-// Datos de referencia para el validador (en Z arriba, como los archivos)
+// Datos de referencia para el validador (en Z arriba, como los archivos).
+// Con `recenter` (por defecto) el exportador desplaza todo: suelo a 0 y
+// centro en planta en el origen. El validador comprueba eso por su cuenta.
+let shifted = center - ExportFrame.offset(points: cloud.positions, mesh: mesh)
 let colored = mesh.colors.filter { $0 != SIMD3<UInt8>(180, 180, 180) }.count
 let reference: [String: Any] = [
     "points": cloud.count,
     "vertices": mesh.positions.count,
     "triangles": mesh.triangleCount,
     "colored_vertices": colored,
-    "center_zup": [Double(center.x), Double(-center.z), Double(center.y)],
+    "center_zup": [Double(shifted.x), Double(-shifted.z), Double(shifted.y)],
     "radius": 1.0,
 ]
 let json = try JSONSerialization.data(withJSONObject: reference, options: [.prettyPrinted, .sortedKeys])

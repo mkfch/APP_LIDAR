@@ -12,6 +12,7 @@ enum MeshWriters {
     static func writeOBJ(_ mesh: MeshData, to url: URL) throws {
         let w = try BinaryFileWriter(url: url)
         w.appendText("# LidarScanner iOS - malla en metros, eje Z arriba\n")
+        w.appendText("# Blender: File > Import > Wavefront (.obj) con Up Axis = Z y Forward Axis = Y\n")
         w.appendText("# \(mesh.positions.count) vertices, \(mesh.triangleCount) caras\n")
         w.appendText("o Escaneo\n")
         for i in 0..<mesh.positions.count {
@@ -20,9 +21,17 @@ enum MeshWriters {
             w.appendText("v \(fmt(q.x)) \(fmt(q.y)) \(fmt(q.z)) "
                          + "\(fmt(Double(c.x) / 255, 3)) \(fmt(Double(c.y) / 255, 3)) \(fmt(Double(c.z) / 255, 3))\n")
         }
+        let normals = mesh.hasNormals
+        if normals {
+            for n in mesh.normals {
+                let q = Axis.zUp(n)
+                w.appendText("vn \(fmt(q.x)) \(fmt(q.y)) \(fmt(q.z))\n")
+            }
+        }
         var f = 0
         while f + 2 < mesh.indices.count {
-            w.appendText("f \(mesh.indices[f] + 1) \(mesh.indices[f + 1] + 1) \(mesh.indices[f + 2] + 1)\n")
+            let a = mesh.indices[f] + 1, b = mesh.indices[f + 1] + 1, c = mesh.indices[f + 2] + 1
+            w.appendText(normals ? "f \(a)//\(a) \(b)//\(b) \(c)//\(c)\n" : "f \(a) \(b) \(c)\n")
             f += 3
         }
         try w.close()
@@ -43,10 +52,28 @@ enum MeshWriters {
             maxP = simd_max(maxP, p)
         }
 
+        let hasNormals = mesh.hasNormals
         let positionsLength = n * 12
+        let normalsLength = hasNormals ? n * 12 : 0
         let colorsLength = n * 8         // 4 × UInt16 normalizado (lineal)
         let indicesLength = m * 4
-        let binLength = positionsLength + colorsLength + indicesLength
+        let binLength = positionsLength + normalsLength + colorsLength + indicesLength
+
+        // Orden en el búfer: posiciones, normales (opcional), colores, índices.
+        let normalsOffset = positionsLength
+        let colorsOffset = normalsOffset + normalsLength
+        let indicesOffset = colorsOffset + colorsLength
+        // Índices de accessor / bufferView según haya normales o no.
+        let iPos = 0, iNrm = 1
+        let iCol = hasNormals ? 2 : 1
+        let iIdx = iCol + 1
+        let normalAttr = hasNormals ? "\"NORMAL\":\(iNrm)," : ""
+        let normalView = hasNormals
+            ? "{\"buffer\":0,\"byteOffset\":\(normalsOffset),\"byteLength\":\(normalsLength),\"target\":34962},"
+            : ""
+        let normalAccessor = hasNormals
+            ? "{\"bufferView\":\(iNrm),\"componentType\":5126,\"count\":\(n),\"type\":\"VEC3\"},"
+            : ""
 
         func arr(_ v: SIMD3<Float>) -> String { "[\(v.x),\(v.y),\(v.z)]" }
 
@@ -54,18 +81,20 @@ enum MeshWriters {
         {"asset":{"version":"2.0","generator":"LidarScanner iOS"},\
         "scene":0,"scenes":[{"name":"Escaneo","nodes":[0]}],\
         "nodes":[{"name":"Escaneo","mesh":0}],\
-        "meshes":[{"name":"Malla","primitives":[{"attributes":{"POSITION":0,"COLOR_0":1},"indices":2,"mode":4,"material":0}]}],\
+        "meshes":[{"name":"Malla","primitives":[{"attributes":{"POSITION":\(iPos),\(normalAttr)"COLOR_0":\(iCol)},"indices":\(iIdx),"mode":4,"material":0}]}],\
         "materials":[{"name":"ColorVertice","doubleSided":true,\
         "pbrMetallicRoughness":{"baseColorFactor":[1,1,1,1],"metallicFactor":0,"roughnessFactor":1}}],\
         "buffers":[{"byteLength":\(binLength)}],\
         "bufferViews":[\
         {"buffer":0,"byteOffset":0,"byteLength":\(positionsLength),"target":34962},\
-        {"buffer":0,"byteOffset":\(positionsLength),"byteLength":\(colorsLength),"target":34962},\
-        {"buffer":0,"byteOffset":\(positionsLength + colorsLength),"byteLength":\(indicesLength),"target":34963}],\
+        \(normalView)\
+        {"buffer":0,"byteOffset":\(colorsOffset),"byteLength":\(colorsLength),"target":34962},\
+        {"buffer":0,"byteOffset":\(indicesOffset),"byteLength":\(indicesLength),"target":34963}],\
         "accessors":[\
-        {"bufferView":0,"componentType":5126,"count":\(n),"type":"VEC3","min":\(arr(minP)),"max":\(arr(maxP))},\
-        {"bufferView":1,"componentType":5123,"normalized":true,"count":\(n),"type":"VEC4"},\
-        {"bufferView":2,"componentType":5125,"count":\(m),"type":"SCALAR"}]}
+        {"bufferView":\(iPos),"componentType":5126,"count":\(n),"type":"VEC3","min":\(arr(minP)),"max":\(arr(maxP))},\
+        \(normalAccessor)\
+        {"bufferView":\(iCol),"componentType":5123,"normalized":true,"count":\(n),"type":"VEC4"},\
+        {"bufferView":\(iIdx),"componentType":5125,"count":\(m),"type":"SCALAR"}]}
         """
         var jsonData = Data(json.utf8)
         while jsonData.count % 4 != 0 { jsonData.append(0x20) }
@@ -82,6 +111,9 @@ enum MeshWriters {
         w.append(UInt32(binLength))
         w.append(UInt32(0x004E_4942))   // "BIN\0"
         for p in mesh.positions { w.append(p.x); w.append(p.y); w.append(p.z) }
+        if hasNormals {
+            for v in mesh.normals { w.append(v.x); w.append(v.y); w.append(v.z) }
+        }
         let lin = ColorSpace.srgbToLinear
         for c in mesh.colors {
             w.append(UInt16(lin[Int(c.x)] * 65535))
@@ -144,6 +176,15 @@ enum MeshWriters {
             for (i, idx) in mesh.indices.enumerated() { w.appendText(i == 0 ? "\(idx)" : ", \(idx)") }
             w.appendText("]\n")
             writePoints(mesh.positions)
+            if mesh.hasNormals {
+                w.appendText("        normal3f[] normals = [")
+                for (i, v) in mesh.normals.enumerated() {
+                    let q = Axis.zUp(v)
+                    w.appendText(i == 0 ? "" : ", ")
+                    w.appendText("(\(fmt(q.x)), \(fmt(q.y)), \(fmt(q.z)))")
+                }
+                w.appendText("] (\n            interpolation = \"vertex\"\n        )\n")
+            }
             writeColors(mesh.colors)
             w.appendText("    }\n\n")
         }

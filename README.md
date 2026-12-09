@@ -20,14 +20,18 @@ trabajar con ella en **MicroStation**.
   |---|---|---|
   | `.las` (LAS 1.2, XYZ + RGB) | Nube de puntos | **MicroStation** (*Reality Modeling › Point Clouds › Attach*), Unreal Engine 5 (plugin *LiDAR Point Cloud*), CloudCompare |
   | `.e57` (ASTM E57) | Nube de puntos | **MicroStation**, Recap, Revit, CloudCompare, UE5 |
-  | `_malla.obj` | Malla con color por vértice | MicroStation (*File › Import*), Blender |
-  | `_malla.glb` (glTF 2.0) | Malla con color por vértice | **Blender** y **Unreal Engine 5** (importación directa) |
-  | `.usda` (USD) | Malla + nube de puntos | **Blender** y **Unreal Engine 5** |
+  | `_malla.obj` | Malla con color y normales | MicroStation (*File › Import*); en Blender, ver abajo |
+  | `_malla.glb` (glTF 2.0) | Malla con color y normales | **Blender** y **Unreal Engine 5** (formato recomendado) |
+  | `.usda` (USD) | Malla + nube de puntos | **Blender** (UE5 no muestra la nube de un USD) |
   | `.ply` | Nube de puntos | Blender, CloudCompare, MeshLab |
   | `.xyz` | Nube en texto `x y z r g b` | Universal |
 - La malla de superficie del LiDAR se colorea con los colores de la nube capturada.
 - Coordenadas en **metros**. Todos los formatos usan **Z hacia arriba** excepto GLB,
   que usa Y arriba como define el estándar glTF (Blender y UE5 lo convierten solos).
+- Por defecto el escaneo se exporta con el **suelo en altura 0** y centrado en planta en
+  el origen, para que aparezca apoyado en el suelo al abrirlo en Blender o UE5. Para
+  conservar las coordenadas originales de ARKit (por ejemplo, al alinear varios escaneos),
+  desactiva *Suelo en altura 0 y centrado* al exportar.
 - Los archivos se guardan en *Archivos › En mi iPhone › LiDAR Scanner* y se pueden
   enviar por AirDrop, correo, OneDrive…
 
@@ -36,6 +40,26 @@ trabajar con ella en **MicroStation**.
 2. Recorre la habitación a 1–3 m de las paredes; para objetos, rodéalos a 30–80 cm.
 3. Con buena luz el color sale mejor (el LiDAR mide igual con poca luz).
 4. Las superficies negras, brillantes o de cristal devuelven pocos puntos.
+
+## Usar el escaneo en Blender
+- **Malla (.glb, recomendado)**: *File › Import › glTF 2.0*. El color por vértice se
+  conecta al material automáticamente.
+- **Malla (.obj)**: *File › Import › Wavefront (.obj)* con **Up Axis = Z** y
+  **Forward Axis = Y**. Con los valores por defecto (Y arriba) la malla aparece tumbada 90°.
+- **Nube de puntos (.ply)**: *File › Import › Stanford PLY* (los ejes por defecto ya son
+  Z arriba). Se importa como vértices sueltos; para verlos como puntos usa Geometry Nodes
+  (*Mesh to Points*).
+
+## Usar el escaneo en Unreal Engine 5
+- **Malla (.glb)**: arrástrala al *Content Browser*. UE5 pasa de metros a centímetros y
+  de Y arriba a Z arriba por su cuenta. En las opciones de importación, pon
+  *Vertex Color Import Option* en **Replace**.
+- El material que crea UE5 no usa el color por vértice: crea un material con un nodo
+  **Vertex Color** conectado a **Base Color** y asígnalo a la malla.
+- **Nube de puntos (.las / .e57)**: activa el plugin *LiDAR Point Cloud* y arrastra el
+  archivo al *Content Browser*.
+- No uses el OBJ en UE5: no lleva unidades y UE lo interpreta en centímetros
+  (sale 100 veces más pequeño).
 
 ## Usar el escaneo en MicroStation
 - **Nube de puntos (.las)**: pestaña *Reality Modeling* › *Point Clouds* › *Attach*
@@ -86,6 +110,7 @@ LidarScanner/
     Exporter.swift              Orquestador + LAS / PLY / XYZ
     E57Writer.swift             ASTM E57
     MeshWriters.swift           OBJ / GLB / USD
+    ExportFrame.swift           Origen de exportación (suelo en 0, centrado)
 Tests/
   ExportSmokeTest/main.swift    Genera datos sintéticos y los exporta
   validate_exports.py           Valida cada formato con lectores independientes
