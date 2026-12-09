@@ -12,6 +12,9 @@ struct ExportOptions {
     var ply = false
     // Otros
     var xyz = false
+    /// Suelo en altura 0 y centro en planta en el origen. Desactívalo para
+    /// conservar las coordenadas de ARKit (p. ej. al alinear varios escaneos).
+    var recenter = true
 
     var wantsPoints: Bool { las || e57 || ply || xyz || usd }
     var wantsMesh: Bool { obj || glb || usd }
@@ -25,6 +28,9 @@ enum ExportError: LocalizedError {
 
 /// Exporta la nube de puntos y la malla a formatos para MicroStation, Blender
 /// y Unreal Engine. No depende de ARKit (se prueba también fuera del iPhone).
+///
+/// Origen: con `recenter` el suelo queda en altura 0 y el centro en planta en
+/// (0, 0) (ver `ExportFrame`).
 ///
 /// Sistema de coordenadas: ARKit usa Y arriba. LAS, E57, PLY, XYZ, OBJ y USD se
 /// escriben con Z arriba: (x, y, z)ARKit -> (x, -z, y), en metros. GLB se deja
@@ -45,9 +51,18 @@ enum Exporter {
         return (dir, name)
     }
 
-    static func export(positions: [SIMD3<Float>], colors: [SIMD3<UInt8>], mesh: MeshData?,
+    static func export(positions rawPositions: [SIMD3<Float>], colors: [SIMD3<UInt8>], mesh rawMesh: MeshData?,
                        voxelSize: Float, options: ExportOptions,
                        directory dir: URL, baseName name: String) throws -> [URL] {
+        let offset = options.recenter ? ExportFrame.offset(points: rawPositions, mesh: rawMesh) : .zero
+        let positions = options.wantsPoints ? ExportFrame.apply(offset, to: rawPositions) : []
+        var mesh = rawMesh
+        if options.wantsMesh {
+            mesh?.positions = ExportFrame.apply(offset, to: rawMesh?.positions ?? [])
+        } else {
+            mesh = nil
+        }
+
         let hasPoints = !positions.isEmpty
         let hasMesh = !(mesh?.isEmpty ?? true)
         guard (options.wantsPoints && hasPoints) || (options.wantsMesh && hasMesh) else {

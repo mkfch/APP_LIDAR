@@ -13,6 +13,7 @@ enum MeshBuilder {
         let totalIndices = anchors.reduce(0) { $0 + $1.geometry.faces.count * 3 }
         mesh.positions.reserveCapacity(totalVertices)
         mesh.colors.reserveCapacity(totalVertices)
+        mesh.normals.reserveCapacity(totalVertices)
         mesh.indices.reserveCapacity(totalIndices)
 
         for anchor in anchors {
@@ -22,6 +23,13 @@ enum MeshBuilder {
             guard faces.indexCountPerPrimitive == 3 else { continue }
             let base = UInt32(mesh.positions.count)
             let transform = anchor.transform
+            // Parte de rotación del ancla (es rígida: sin escala), para las normales.
+            let rotation = simd_float3x3(SIMD3(transform.columns.0.x, transform.columns.0.y, transform.columns.0.z),
+                                         SIMD3(transform.columns.1.x, transform.columns.1.y, transform.columns.1.z),
+                                         SIMD3(transform.columns.2.x, transform.columns.2.y, transform.columns.2.z))
+            let normals = geo.normals
+            let nBase = normals.buffer.contents()
+            let hasNormals = normals.count == vertices.count && normals.format == .float3
 
             let vBase = vertices.buffer.contents()
             for i in 0..<vertices.count {
@@ -31,6 +39,15 @@ enum MeshBuilder {
                 let p = SIMD3(world.x, world.y, world.z)
                 mesh.positions.append(p)
                 mesh.colors.append(cloud.color(near: p) ?? fallbackColor)
+                if hasNormals {
+                    let nptr = nBase.advanced(by: normals.offset + normals.stride * i)
+                        .assumingMemoryBound(to: Float.self)
+                    let n = rotation * SIMD3(nptr[0], nptr[1], nptr[2])
+                    let len = simd_length(n)
+                    mesh.normals.append(len > 0 ? n / len : SIMD3(0, 1, 0))
+                } else {
+                    mesh.normals.append(SIMD3(0, 1, 0))
+                }
             }
 
             let fBase = faces.buffer.contents()

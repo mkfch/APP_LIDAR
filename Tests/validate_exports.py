@@ -38,8 +38,18 @@ def check_cloud(fmt, xyz, rgb, rgb_scale=1.0):
 # LAS
 import laspy
 las = laspy.read(d / "prueba.las")
-check_cloud("LAS", np.stack([las.x, las.y, las.z], 1),
+las_xyz = np.stack([las.x, las.y, las.z], 1)
+check_cloud("LAS", las_xyz,
             np.stack([las.red, las.green, las.blue], 1).astype(float), 257.0)
+
+# Origen: suelo (percentil 1 de la altura) en 0 y centro en planta en (0, 0).
+# Se comprueba con los datos del archivo, sin usar el desplazamiento del exportador.
+floor = np.percentile(las_xyz[:, 2], 1)
+check("Origen: suelo en z = 0", abs(floor) < 0.005, f"percentil 1 de z = {floor:.4f} m")
+mid = (las_xyz[:, :2].min(0) + las_xyz[:, :2].max(0)) / 2
+check("Origen: centrado en planta", np.abs(mid).max() < 0.005, f"centro XY {mid.round(4)}")
+# Esfera de radio 1: su centro debe quedar ~1 m sobre el suelo (no en la z original de ARKit)
+check("Origen: esfera apoyada en el suelo", 0.9 < center[2] < 1.0, f"centro z = {center[2]:.3f}")
 check("LAS: versión 1.2 formato 2",
       str(las.header.version) == "1.2" and las.header.point_format.id == 2)
 
@@ -62,7 +72,7 @@ a = np.loadtxt(d / "prueba.xyz")
 check_cloud("XYZ", a[:, :3], a[:, 3:6])
 
 # OBJ (malla Z arriba con color por vértice)
-verts, cols, faces = [], [], []
+verts, cols, faces, norms, fnorms = [], [], [], [], []
 for line in (d / "prueba_malla.obj").read_text().splitlines():
     p = line.split()
     if not p:
@@ -70,12 +80,19 @@ for line in (d / "prueba_malla.obj").read_text().splitlines():
     if p[0] == "v":
         verts.append([float(x) for x in p[1:4]])
         cols.append([float(x) for x in p[4:7]])
+    elif p[0] == "vn":
+        norms.append([float(x) for x in p[1:4]])
     elif p[0] == "f":
-        faces.append([int(x) for x in p[1:4]])
+        faces.append([int(x.split("/")[0]) for x in p[1:4]])
+        fnorms.append([int(x.split("/")[-1]) for x in p[1:4]])
 verts, cols, faces = np.array(verts), np.array(cols), np.array(faces)
+norms, fnorms = np.array(norms), np.array(fnorms)
 check("OBJ: vértices", len(verts) == ref["vertices"], f"{len(verts)}")
 check("OBJ: caras", len(faces) == ref["triangles"], f"{len(faces)}")
 check("OBJ: índices válidos", faces.min() == 1 and faces.max() == len(verts))
+check("OBJ: normales", len(norms) == len(verts) and np.array_equal(faces, fnorms), f"{len(norms)} vn")
+check("OBJ: normales hacia fuera (Z arriba)",
+      np.abs(norms - (verts - center)).max() < 2e-3)
 check("OBJ: vértices sobre la esfera",
       np.abs(np.linalg.norm(verts - center, axis=1) - 1).max() < 1e-3)
 dirs = (verts - center)
@@ -101,6 +118,8 @@ def accessor(i, dtype, comps):
 
 pa, pos = accessor(prim.attributes.POSITION, "<f4", 3)
 ca, col = accessor(prim.attributes.COLOR_0, "<u2", 4)
+check("GLB: tiene NORMAL", prim.attributes.NORMAL is not None)
+na, nrm = accessor(prim.attributes.NORMAL, "<f4", 3)
 ia, idx = accessor(prim.indices, "<u4", 1)
 c_yup = np.array([center[0], center[2], -center[1]])
 check("GLB: vértices", pa.count == ref["vertices"])
@@ -109,6 +128,9 @@ check("GLB: índices válidos", idx.max() < pa.count)
 check("GLB: geometría (Y arriba)", np.abs(np.linalg.norm(pos - c_yup, axis=1) - 1).max() < 1e-3)
 check("GLB: min/max del accessor",
       np.allclose(pa.min, pos.min(0), atol=1e-5) and np.allclose(pa.max, pos.max(0), atol=1e-5))
+check("GLB: normales unitarias", na.count == pa.count
+      and np.abs(np.linalg.norm(nrm, axis=1) - 1).max() < 1e-4)
+check("GLB: normales hacia fuera (Y arriba)", np.abs(nrm - (pos - c_yup)).max() < 1e-3)
 check("GLB: color normalizado", ca.normalized and col[:, 3].min() == 65535)
 check("GLB: longitud total", (d / "prueba_malla.glb").stat().st_size % 4 == 0)
 
@@ -121,6 +143,8 @@ m = UsdGeom.Mesh(stage.GetPrimAtPath("/Escaneo/Malla"))
 mp = np.array(m.GetPointsAttr().Get())
 check("USD: malla", len(mp) == ref["vertices"]
       and len(m.GetFaceVertexIndicesAttr().Get()) == ref["triangles"] * 3)
+un = np.array(m.GetNormalsAttr().Get())
+check("USD: normales", len(un) == ref["vertices"] and np.abs(un - (mp - center)).max() < 2e-3)
 check("USD: color de la malla", len(m.GetDisplayColorAttr().Get()) == ref["vertices"])
 pts = UsdGeom.Points(stage.GetPrimAtPath("/Escaneo/NubeDePuntos"))
 pp = np.array(pts.GetPointsAttr().Get())

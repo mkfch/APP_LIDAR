@@ -146,15 +146,21 @@ struct ExportView: View {
                 } header: {
                     Text("Blender / Unreal Engine 5")
                 } footer: {
-                    Text("GLB y USD se importan directamente en Blender (File › Import) y en Unreal Engine 5 (Import / arrastrar). En UE5, la nube LAS o E57 se abre con el plugin LiDAR Point Cloud.")
+                    Text("GLB: malla recomendada para Blender (File › Import › glTF) y Unreal Engine 5 (arrastrar al Content Browser). En UE5, la nube LAS o E57 se abre con el plugin LiDAR Point Cloud. USD: solo Blender.")
                 }
 
                 Section {
                     Toggle("XYZ · texto (x y z r g b)", isOn: $options.xyz)
                 } header: {
                     Text("Otros · \(scan.pointCount.formatted()) puntos")
+                }
+
+                Section {
+                    Toggle("Suelo en altura 0 y centrado", isOn: $options.recenter)
+                } header: {
+                    Text("Origen")
                 } footer: {
-                    Text("Coordenadas en metros con el eje Z hacia arriba (GLB usa Y arriba, como define el estándar glTF).")
+                    Text("Recomendado para Blender y Unreal Engine 5: el escaneo aparece apoyado en el suelo y en el centro de la escena. Desactívalo para conservar las coordenadas originales de ARKit. Coordenadas en metros con el eje Z hacia arriba (GLB usa Y arriba, como define el estándar glTF).")
                 }
 
                 Section {
