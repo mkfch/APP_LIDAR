@@ -7,6 +7,8 @@ trabajar con ella en **MicroStation**.
 ## Requisitos
 - iPhone con LiDAR: iPhone 12 Pro / Pro Max o posterior (modelos **Pro**), o iPad Pro con LiDAR.
 - iOS 16 o superior.
+- Para compilar: un Mac con Xcode 16 o superior y [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+  Sin Mac, ver la opción B más abajo.
 
 ## Funciones
 - **Modo Habitación**: hasta 5 m de profundidad, resolución de 1 cm.
